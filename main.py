@@ -50,17 +50,23 @@ def archive_attachments(
     email_user: str,
     email_pass: str,
     output_dir: str = "archive",
+    limit: int = 10,
 ) -> int:
-    """Okunmamış e-postalardaki ekleri tarar, sınıflandırır ve arşivler."""
+    """Gelen kutusundaki en son 'limit' adet e-postayı tarar ve ekleri arşivler."""
     saved_count = 0
     date_folder = datetime.now().strftime("%Y-%m")
 
+    logging.info("IMAP sunucusuna bağlanılıyor: %s", imap_host)
     with imaplib.IMAP4_SSL(imap_host) as mail:
         mail.login(email_user, email_pass)
         mail.select("INBOX")
-        _, messages = mail.search(None, "UNSEEN")
+        _, messages = mail.search(None, "ALL")
 
-        for msg_id in messages[0].split():
+        msg_ids = messages[0].split()
+        latest_ids = msg_ids[-limit:]  # Sadece en son 10 e-posta
+        logging.info("Son %d e-posta taranıyor...", len(latest_ids))
+
+        for msg_id in reversed(latest_ids):
             _, msg_data = mail.fetch(msg_id, "(RFC822)")
             msg = email.message_from_bytes(msg_data[0][1])
 
@@ -93,5 +99,5 @@ if __name__ == "__main__":
     if not user or not password:
         logging.warning("EMAIL_USER ve EMAIL_PASS ortam değişkenleri tanımlı değil.")
     else:
-        total = archive_attachments(host, user, password)
-        logging.info("Toplam %d ek başarıyla arşivlendi.", total)
+        total = archive_attachments(host, user, password, limit=10)
+        logging.info("İşlem tamamlandı. Toplam %d ek başarıyla arşivlendi.", total)
